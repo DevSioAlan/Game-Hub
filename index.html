@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alan Mirat - Game Hub</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- VARIABLES GLOBALES --- */
+        :root {
+            --theme-color: #4facfe;
+            --theme-color-alt: #8b5cf6;
+            --bg-dark: #07070b;
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --font-main: 'Outfit', sans-serif;
+            --font-code: 'Share Tech Mono', monospace;
+            --transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        /* Masque le curseur par défaut pour tout le site */
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            cursor: none; 
+        }
+
+        /* --- CURSEUR GAMING PERSONNALISÉ --- */
+        .cursor-dot, .cursor-outline {
+            position: fixed;
+            top: 0; left: 0;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            z-index: 99999;
+            pointer-events: none;
+        }
+        .cursor-dot {
+            width: 8px; height: 8px;
+            background-color: var(--theme-color);
+            box-shadow: 0 0 10px var(--theme-color);
+            transition: background-color 0.4s;
+        }
+        .cursor-outline {
+            width: 40px; height: 40px;
+            border: 2px solid color-mix(in srgb, var(--theme-color) 50%, transparent);
+            box-shadow: 0 0 20px color-mix(in srgb, var(--theme-color) 20%, transparent);
+            transition: border-color 0.4s, width 0.2s, height 0.2s, background-color 0.2s;
+        }
+        /* Effet du curseur au survol d'un élément cliquable */
+        body.hovering .cursor-outline {
+            width: 60px; height: 60px;
+            background-color: color-mix(in srgb, var(--theme-color) 10%, transparent);
+        }
+
+        /* Liens cliquables : on enlève aussi le curseur natif */
+        a, button, .game-card { cursor: none; }
+
+        /* --- ÉCRAN DE BOOT (TERMINAL) --- */
+        #boot-screen {
+            position: fixed; inset: 0;
+            background: #020203;
+            z-index: 100000;
+            display: flex; flex-direction: column;
+            justify-content: center; padding: 40px;
+            font-family: var(--font-code); color: #22c55e;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+        .boot-line {
+            font-size: 1.2rem; margin-bottom: 10px;
+            opacity: 0; transform: translateY(10px);
+            animation: bootFade 0.1s forwards;
+        }
+        @keyframes bootFade { to { opacity: 1; transform: translateY(0); } }
+
+        /* --- ARRIÈRE-PLAN ANIMÉ & GRILLE --- */
+        .bg-grid {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -2; animation: gridMove 20s linear infinite;
+        }
+        @keyframes gridMove { 0% { transform: translateY(0); } 100% { transform: translateY(40px); } }
+
+        .orb {
+            position: fixed; border-radius: 50%; filter: blur(120px);
+            z-index: -1; opacity: 0.25; transition: background 0.8s ease; pointer-events: none;
+        }
+        .orb-1 {
+            top: -10%; left: -10%; width: 600px; height: 600px;
+            background: var(--theme-color); animation: floatOrb 12s infinite alternate ease-in-out;
+        }
+        .orb-2 {
+            bottom: -10%; right: -10%; width: 500px; height: 500px;
+            background: var(--theme-color-alt); animation: floatOrb 15s infinite alternate-reverse ease-in-out;
+        }
+        @keyframes floatOrb { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(100px, 50px) scale(1.2); } }
+
+        /* --- HEADER --- */
+        header { padding: 80px 20px 40px 20px; text-align: center; position: relative; }
+        .hub-badge {
+            display: inline-block; background: rgba(255,255,255,0.05);
+            border: 1px solid var(--theme-color); color: var(--theme-color);
+            padding: 8px 20px; border-radius: 30px; font-weight: 700;
+            letter-spacing: 2px; margin-bottom: 20px; text-transform: uppercase;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5); transition: var(--transition);
+        }
+        h1 { font-size: 4.5rem; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; line-height: 1.1; text-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+        h1 span { color: var(--theme-color); text-shadow: 0 0 30px color-mix(in srgb, var(--theme-color) 50%, transparent); transition: color 0.8s ease, text-shadow 0.8s ease; }
+        p.subtitle { color: var(--text-muted); font-size: 1.2rem; margin-top: 15px; max-width: 600px; margin-inline: auto; }
+
+        /* --- GRILLE DES JEUX --- */
+        .games-container { max-width: 1300px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 40px; flex-grow: 1; }
+        
+        .game-card {
+            background: rgba(15, 15, 20, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 24px; overflow: hidden; backdrop-filter: blur(15px);
+            transition: var(--transition); display: flex; flex-direction: column;
+            opacity: 0; transform: translateY(50px);
+        }
+        .game-card.show { opacity: 1; transform: translateY(0); }
+        .game-card:hover {
+            transform: translateY(-15px) scale(1.02); border-color: var(--hover-color);
+            box-shadow: 0 20px 40px color-mix(in srgb, var(--hover-color) 25%, transparent), inset 0 0 20px color-mix(in srgb, var(--hover-color) 10%, transparent);
+        }
+
+        .game-cover { width: 100%; height: 260px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .cover-blur {
+            position: absolute; top: -20px; left: -20px; right: -20px; bottom: -20px;
+            background-image: var(--bg-img); background-size: cover; background-position: center;
+            filter: blur(25px); opacity: 0.5; z-index: 0; transition: opacity 0.5s ease;
+        }
+        .game-card:hover .cover-blur { opacity: 0.8; }
+        .game-cover img {
+            position: relative; z-index: 1; width: 90%; height: 90%; object-fit: contain;
+            border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.5); transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .game-card:hover .game-cover img { transform: scale(1.08); }
+
+        .game-info { padding: 30px; display: flex; flex-direction: column; flex-grow: 1; }
+        .tags { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+        .tag {
+            background: rgba(255, 255, 255, 0.05); padding: 5px 12px; border-radius: 8px;
+            font-size: 0.8rem; font-weight: 700; color: var(--hover-color);
+            border: 1px solid color-mix(in srgb, var(--hover-color) 30%, transparent);
+        }
+
+        .game-title { font-size: 2rem; font-weight: 800; margin-bottom: 12px; color: #fff; transition: color 0.3s; }
+        .game-card:hover .game-title { color: var(--hover-color); }
+        .game-desc { color: var(--text-muted); font-size: 1.05rem; margin-bottom: 25px; line-height: 1.6; flex-grow: 1; }
+
+        .play-btn {
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            background: rgba(255, 255, 255, 0.03); color: #fff; padding: 15px; border-radius: 14px;
+            font-weight: 700; font-size: 1.1rem; border: 1px solid rgba(255, 255, 255, 0.1); transition: var(--transition);
+        }
+        .game-card:hover .play-btn { background: var(--hover-color); border-color: var(--hover-color); box-shadow: 0 10px 20px color-mix(in srgb, var(--hover-color) 40%, transparent); }
+        .game-card:hover .play-btn i { transform: translateY(3px); }
+
+        /* --- FENÊTRE MODALE --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); z-index: 1000;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease; padding: 20px;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+        .modal-content {
+            background: #0f0f13; width: 100%; max-width: 900px; max-height: 90vh;
+            border-radius: 24px; border: 1px solid var(--theme-color);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8), 0 0 40px color-mix(in srgb, var(--theme-color) 20%, transparent);
+            transform: translateY(50px) scale(0.95); transition: var(--transition);
+            overflow-y: auto; position: relative; display: flex; flex-direction: column;
+            cursor: auto; /* Retour du curseur classique dans la modale si besoin, ou on garde personnalisé */
+        }
+        .modal-overlay.active .modal-content { transform: translateY(0) scale(1); }
+
+        .close-btn {
+            position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.5);
+            color: #fff; border: 1px solid rgba(255,255,255,0.2); width: 45px; height: 45px;
+            border-radius: 50%; font-size: 1.2rem; z-index: 20; transition: 0.3s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .close-btn:hover { background: #ef4444; border-color: #ef4444; transform: rotate(90deg); }
+
+        .modal-header-img { width: 100%; height: 350px; position: relative; display: flex; align-items: center; justify-content: center; background: #000; overflow: hidden; border-bottom: 2px solid var(--theme-color); }
+        .modal-header-img .blur-bg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(30px); opacity: 0.4; }
+        .modal-header-img img { position: relative; z-index: 1; width: 90%; height: 90%; object-fit: contain; border-radius: 12px; box-shadow: 0 15px 35px rgba(0,0,0,0.8); }
+
+        .modal-body { padding: 40px; }
+        .modal-title { font-size: 3rem; font-weight: 900; margin-bottom: 15px; color: #fff; }
+        .modal-full-desc { color: var(--text-muted); font-size: 1.15rem; margin-bottom: 40px; line-height: 1.8; }
+
+        .patch-notes { background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 20px; padding: 30px; margin-bottom: 40px; }
+        .patch-notes h3 { color: var(--theme-color); margin-bottom: 20px; font-size: 1.4rem; display: flex; align-items: center; gap: 10px; }
+        .patch-list { list-style: none; color: #e2e8f0; font-size: 1.05rem; }
+        .patch-list li { margin-bottom: 12px; display: flex; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .patch-list li:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .patch-list li::before { content: '\f0da'; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: var(--theme-color); }
+
+        @keyframes pulse-btn { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--theme-color) 60%, transparent); } 70% { box-shadow: 0 0 0 20px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
+
+        .dl-apk-btn {
+            display: flex; align-items: center; justify-content: center; gap: 15px; width: 100%;
+            background: var(--theme-color); color: #000; padding: 20px; border-radius: 16px;
+            font-size: 1.4rem; font-weight: 900; text-decoration: none; text-transform: uppercase;
+            letter-spacing: 1px; transition: var(--transition); animation: pulse-btn 2s infinite;
+        }
+        .dl-apk-btn:hover { transform: translateY(-5px) scale(1.02); filter: brightness(1.2); animation: none; box-shadow: 0 15px 30px color-mix(in srgb, var(--theme-color) 50%, transparent); }
+
+        footer { text-align: center; padding: 40px; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.05); margin-top: 40px; }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 3rem; } .modal-body { padding: 25px; } .modal-title { font-size: 2.2rem; }
+            .modal-header-img { height: 200px; } .dl-apk-btn { font-size: 1.2rem; padding: 15px; }
+            .cursor-dot, .cursor-outline { display: none; } /* On désactive le curseur sur mobile */
+            body { cursor: auto; }
+            a, button, .game-card { cursor: pointer; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ÉCRAN DE DÉMARRAGE TERMINAL -->
+    <div id="boot-screen">
+        <!-- Lignes injectées via JS -->
+    </div>
+
+    <!-- CURSEUR PERSONNALISÉ -->
+    <div class="cursor-dot" id="cursor-dot"></div>
+    <div class="cursor-outline" id="cursor-outline"></div>
+
+    <div class="bg-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <header>
+        <div class="hub-badge"><i class="fa-solid fa-gamepad"></i> App Store Personnel</div>
+        <h1>Alan <span>Hub</span></h1>
+        <p class="subtitle">Téléchargez mes dernières créations directement sur votre appareil Android.</p>
+    </header>
+
+    <main class="games-container" id="games-grid"></main>
+
+    <footer>
+        <p>&copy; 2026 Alan Mirat. Développé avec passion.</p>
+    </footer>
+
+    <!-- MODALE -->
+    <div class="modal-overlay" id="game-modal" onclick="closeModal(event)">
+        <div class="modal-content">
+            <button class="close-btn" onclick="forceCloseModal()"><i class="fa-solid fa-xmark"></i></button>
+            <div class="modal-header-img">
+                <div class="blur-bg" id="m-blur"></div>
+                <img src="" alt="Cover" id="m-cover">
+            </div>
+            <div class="modal-body">
+                <h2 class="modal-title" id="m-title">Titre</h2>
+                <p class="modal-full-desc" id="m-desc">Description</p>
+                
+                <div class="patch-notes">
+                    <h3><i class="fa-solid fa-code-branch"></i> Notes de mise à jour</h3>
+                    <ul class="patch-list" id="m-patches"></ul>
+                </div>
+
+                <a href="#" download class="dl-apk-btn" id="m-download">
+                    <i class="fa-brands fa-android"></i> Télécharger l'APK
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. GESTION DU CURSEUR & AUDIO UI (100% Code)
+        // ==========================================
+        const cursorDot = document.getElementById('cursor-dot');
+        const cursorOutline = document.getElementById('cursor-outline');
+        let mouseX = 0, mouseY = 0;
+        let outlineX = 0, outlineY = 0;
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            cursorDot.style.left = `${mouseX}px`;
+            cursorDot.style.top = `${mouseY}px`;
+        });
+
+        // Animation fluide de la bordure du curseur (Lerp)
+        function animateCursor() {
+            let distX = mouseX - outlineX;
+            let distY = mouseY - outlineY;
+            outlineX += distX * 0.15;
+            outlineY += distY * 0.15;
+            cursorOutline.style.left = `${outlineX}px`;
+            cursorOutline.style.top = `${outlineY}px`;
+            requestAnimationFrame(animateCursor);
+        }
+        animateCursor();
+
+        // Synthétiseur de sons UI (Pas besoin de fichiers MP3 !)
+        function playAudio(type) {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+
+                if (type === 'hover') {
+                    // Petit "Bloop" digital rapide
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+                    osc.start(); osc.stop(ctx.currentTime + 0.1);
+                } else if (type === 'open') {
+                    // Jingle d'ouverture de fenêtre
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(300, ctx.currentTime);
+                    osc.frequency.setValueAtTime(600, ctx.currentTime + 0.1);
+                    osc.frequency.setValueAtTime(1200, ctx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+                    osc.start(); osc.stop(ctx.currentTime + 0.4);
+                }
+            } catch (e) { console.log("Web Audio API not supported"); }
+        }
+
+        // ==========================================
+        // 1. SÉQUENCE DE BOOT (TERMINAL)
+        // ==========================================
+        const bootScreen = document.getElementById('boot-screen');
+        const bootSequence = [
+            "ALAN_OS [Version 4.2.0]",
+            "(c) 2026 Alan Mirat Corporation. Tous droits réservés.",
+            " ",
+            "> Initialisation des modules graphiques...",
+            "> Connexion à la base de données locale [OK]",
+            "> Montage des volumes APK [OK]",
+            "> Vérification de l'intégrité des jeux [OK]",
+            "> Démarrage de l'interface utilisateur...",
+            "Accès Autorisé. Bienvenue."
+        ];
+
+        let lineIndex = 0;
+        function runBootSequence() {
+            if (lineIndex < bootSequence.length) {
+                const p = document.createElement('div');
+                p.className = 'boot-line';
+                p.innerText = bootSequence[lineIndex];
+                bootScreen.appendChild(p);
+                lineIndex++;
+                setTimeout(runBootSequence, Math.random() * 200 + 100); // Vitesse aléatoire façon hacker
+            } else {
+                setTimeout(() => {
+                    bootScreen.style.opacity = '0';
+                    setTimeout(() => {
+                        bootScreen.style.visibility = 'hidden';
+                        // Affiche les cartes une fois le boot terminé
+                        document.querySelectorAll('.game-card').forEach(card => card.classList.add('show'));
+                    }, 800);
+                }, 800);
+            }
+        }
+        // Lancer la séquence au chargement
+        window.addEventListener('load', runBootSequence);
+
+
+        // ==========================================
+        // 2. BASE DE DONNÉES DES JEUX
+        // ==========================================
+        const gamesData = [
+            {
+                id: "rocket",
+                title: "Launch Your Rocket",
+                tags: ["React", "Tycoon", "Idle"],
+                shortDesc: "Gérez votre usine de carburant, construisez des fusées et colonisez l'espace.",
+                fullDesc: "Launch Your Rocket est un jeu incrémental/tycoon immersif. Construisez des extracteurs, gérez votre carburant, invoquez des pilotes avec le système Gacha et accomplissez des missions pour débloquer de nouvelles technologies dans le laboratoire orbital.",
+                color: "#38bdf8", 
+                altColor: "#8b5cf6",
+                image: "images/rocket.jpg", 
+                apk: "apks/LaunchYourRocket.apk", 
+                patches: [
+                    "v4.0 - Ajout du mode Multijoueur Live (Firebase) et des classements.",
+                    "v3.5 - Refonte de la caméra et pop-ups dynamiques pendant le vol.",
+                    "v3.0 - Ajout du Labo, de l'arbre technologique et du système de Prestige."
+                ]
+            },
+            {
+                id: "grandpiece",
+                title: "Grand Piece",
+                tags: ["Luau", "Roblox", "RPG"],
+                shortDesc: "Partez à l'aventure sur les mers, affrontez des boss et trouvez le trésor.",
+                fullDesc: "Un jeu d'action-aventure naval complet. Naviguez d'île en île, affrontez des ennemis redoutables, gérez votre inventaire et améliorez les capacités de votre personnage. Trouverez-vous le Grand Piece ?",
+                color: "#10b981", 
+                altColor: "#0ea5e9",
+                image: "images/grandpiece.jpg", 
+                apk: "apks/GrandPiece.apk", 
+                patches: [
+                    "v1.2 - Équilibrage des boss de la 2ème mer.",
+                    "v1.1 - Nouveau système de combat fluide et particules.",
+                    "v1.0 - Lancement officiel du jeu."
+                ]
+            },
+            {
+                id: "painter",
+                title: "Power Painter",
+                tags: ["C#", "Unity", "Tower Defense"],
+                shortDesc: "Mélangez les couleurs, défendez votre base et repeignez le monde.",
+                fullDesc: "Un Tower Defense coloré et dynamique ! Placez vos tours de peinture, fusionnez-les pour créer des couleurs surpuissantes et empêchez les ennemis gris de ternir votre univers vibrant.",
+                color: "#d946ef", 
+                altColor: "#f43f5e",
+                image: "images/painter.jpg", 
+                apk: "apks/PowerPainter.apk", 
+                patches: [
+                    "v2.1 - Ajout du mode Survie Infinie.",
+                    "v2.0 - Nouvelles tours de peinture néon.",
+                    "v1.5 - Correction des hitbox ennemis."
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 3. GÉNÉRATION DE L'INTERFACE
+        // ==========================================
+        const grid = document.getElementById('games-grid');
+        const root = document.documentElement;
+
+        gamesData.forEach((game, index) => {
+            const card = document.createElement('div');
+            card.className = 'game-card';
+            card.style.setProperty('--hover-color', game.color);
+            card.style.transitionDelay = `${index * 0.1}s`;
+            
+            const tagsHtml = game.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+
+            card.innerHTML = `
+                <div class="game-cover" style="--bg-img: url('${game.image}')">
+                    <div class="cover-blur"></div>
+                    <img src="${game.image}" alt="${game.title}" onerror="this.src='https://via.placeholder.com/600x400/141419/ffffff?text=${game.title}'">
+                </div>
+                <div class="game-info">
+                    <div class="tags">${tagsHtml}</div>
+                    <h3 class="game-title">${game.title}</h3>
+                    <p class="game-desc">${game.shortDesc}</p>
+                    <div class="play-btn"><i class="fa-solid fa-download"></i> Voir les détails</div>
+                </div>
+            `;
+
+            card.addEventListener('mouseenter', () => {
+                root.style.setProperty('--theme-color', game.color);
+                root.style.setProperty('--theme-color-alt', game.altColor);
+                document.body.classList.add('hovering');
+                playAudio('hover'); // Son UI
+            });
+
+            card.addEventListener('mouseleave', () => {
+                document.body.classList.remove('hovering');
+            });
+
+            card.addEventListener('click', () => {
+                playAudio('open'); // Son Ouverture
+                openModal(game);
+            });
+
+            grid.appendChild(card);
+        });
+
+        // Modale Hover Interaction pour le curseur
+        document.getElementById('m-download').addEventListener('mouseenter', () => {
+            document.body.classList.add('hovering');
+            playAudio('hover');
+        });
+        document.getElementById('m-download').addEventListener('mouseleave', () => {
+            document.body.classList.remove('hovering');
+        });
+        document.querySelector('.close-btn').addEventListener('mouseenter', () => document.body.classList.add('hovering'));
+        document.querySelector('.close-btn').addEventListener('mouseleave', () => document.body.classList.remove('hovering'));
+
+        // ==========================================
+        // 4. GESTION DE LA MODALE
+        // ==========================================
+        const modal = document.getElementById('game-modal');
+
+        function openModal(game) {
+            root.style.setProperty('--theme-color', game.color);
+
+            document.getElementById('m-title').innerText = game.title;
+            document.getElementById('m-desc').innerText = game.fullDesc;
+            
+            const coverImg = document.getElementById('m-cover');
+            const coverBlur = document.getElementById('m-blur');
+            
+            coverImg.src = game.image;
+            coverBlur.style.backgroundImage = `url('${game.image}')`;
+            
+            coverImg.onerror = () => {
+                coverImg.src = `https://via.placeholder.com/1200x400/141419/${game.color.replace('#','')}?text=${game.title}`;
+                coverBlur.style.backgroundImage = `none`;
+            };
+
+            const dlBtn = document.getElementById('m-download');
+            dlBtn.href = game.apk;
+
+            const patchUl = document.getElementById('m-patches');
+            patchUl.innerHTML = "";
+            game.patches.forEach(patch => {
+                patchUl.innerHTML += `<li>${patch}</li>`;
+            });
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function forceCloseModal() {
+            modal.classList.remove('active');
+            document.body.style.overflow = 'auto';
+            root.style.setProperty('--theme-color', '#4facfe'); 
+            root.style.setProperty('--theme-color-alt', '#8b5cf6'); 
+        }
+
+        function closeModal(event) {
+            if (event.target === modal) forceCloseModal();
+        }
+    </script>
+</body>
+</html>
